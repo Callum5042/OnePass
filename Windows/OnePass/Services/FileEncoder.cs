@@ -55,8 +55,54 @@ namespace OnePass.Services
         {
             filename ??= $"{username}.bin";
 
-            var bytes = await Task.Run(() => Encode(password, rootAccount));
-            await File.WriteAllBytesAsync(filename, bytes);
+            var target = Path.GetFullPath(filename);
+            await Task.Run(() => SaveAtomically(target, Encode(password, rootAccount)));
+        }
+
+        private static void SaveAtomically(string target, byte[] bytes)
+        {
+            // Keep staging on the same volume so publishing never needs a copy.
+            var staged = Path.Combine(Path.GetDirectoryName(target), Path.GetRandomFileName());
+            var stream = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            try
+            {
+                using (stream)
+                {
+                    stream.Write(bytes);
+                    stream.Flush(flushToDisk: true);
+                }
+                if (!File.ReadAllBytes(staged).AsSpan().SequenceEqual(bytes))
+                    throw new IOException("Failed to verify the staged vault.");
+
+                if (!File.Exists(target))
+                {
+                    File.Move(staged, target);
+                    return;
+                }
+
+                // Never retain a weaker legacy vault or an unrelated file as a backup.
+                string backup = null;
+                if (IsCurrentVault(target))
+                {
+                    backup = target + ".onepass.bak";
+                    if (File.Exists(backup) && !IsCurrentVault(backup))
+                        throw new IOException($"The backup path is occupied by another file: {backup}");
+                }
+                File.Replace(staged, target, backup);
+            }
+            finally
+            {
+                File.Delete(staged);
+            }
+        }
+
+        private static bool IsCurrentVault(string path)
+        {
+            using var file = File.OpenRead(path);
+            using var reader = new BinaryReader(file);
+            return file.Length >= _fileSignature.Length + sizeof(int)
+                && Encoding.ASCII.GetString(reader.ReadBytes(_fileSignature.Length)) == _fileSignature
+                && reader.ReadInt32() == _fileVersion;
         }
 
         public bool NeedsUpgrade(string username, string filename = null)

@@ -318,7 +318,7 @@ class FileEncoder : VaultEncoder {
 }
 
 class InvalidOnePassFileException(message: String) : IllegalArgumentException(message)
-class InvalidPasswordException : IllegalArgumentException("Incorrect password")
+class InvalidPasswordException : IllegalArgumentException("The password is incorrect, or the vault is damaged or has been modified.")
 
 private fun InputStream.readExactly(length: Int): ByteArray {
     val result = ByteArray(length)

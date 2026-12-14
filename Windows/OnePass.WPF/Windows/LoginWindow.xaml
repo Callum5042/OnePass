@@ -160,7 +160,7 @@
                         </Button>
 
                     </Grid>
-                    <Label Style="{StaticResource ValidationLabel}" Content="{Binding Login.PasswordValidation}" />
+                    <TextBlock Foreground="Red" FontSize="12" TextWrapping="Wrap" Text="{Binding Login.PasswordValidation}" />
 
                     <!-- Buttons -->
                     <Grid Margin="0,10,0,10">
