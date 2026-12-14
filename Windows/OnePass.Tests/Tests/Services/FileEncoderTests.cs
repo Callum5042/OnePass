@@ -56,6 +56,31 @@ namespace OnePass.Tests.Tests.Services
         }
 
         [Fact]
+        public async Task SaveAsync_RotatesOnlyThePreviousEncryptedVault()
+        {
+            await _encoder.SaveAsync("", Password, CreateVault(), _filePath);
+            for (int i = 0; i < 2; i++)
+            {
+                var previous = File.ReadAllBytes(_filePath);
+                await _encoder.SaveAsync("", Password, new OnePassData(), _filePath);
+                Assert.Equal(previous, File.ReadAllBytes(_filePath + ".onepass.bak"));
+                Assert.Empty((await _encoder.LoadAsync("", Password, _filePath)).Accounts);
+                Assert.Equal(2, Directory.GetFiles(_directory).Length);
+            }
+        }
+
+        [Fact]
+        public async Task SaveAsync_BlockedReplacementLeavesVaultIntact()
+        {
+            await _encoder.SaveAsync("", Password, CreateVault(), _filePath);
+            var previous = File.ReadAllBytes(_filePath);
+            using (File.Open(_filePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                await Assert.ThrowsAnyAsync<IOException>(() => _encoder.SaveAsync("", Password, new OnePassData(), _filePath));
+            Assert.Equal(previous, File.ReadAllBytes(_filePath));
+            Assert.Single(Directory.GetFiles(_directory));
+        }
+
+        [Fact]
         public async Task SaveAsync_DoesNotStoreThePasswordHash()
         {
             await _encoder.SaveAsync("ignored", Password, CreateVault(), _filePath);

@@ -224,9 +224,8 @@ class LoginActivity : FragmentActivity() {
                 )
                 password = decryptedPassword
                 val data = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(pending.documentUri)?.use { input ->
-                        FileEncoder().load(decryptedPassword, input)
-                    } ?: error("Unable to open the selected file")
+                    val store = (application as OnePassApplication).vaultStore
+                    FileEncoder().load(decryptedPassword, store.read(pending.documentUri.toString()).inputStream())
                 }
                 loginAndOpenMain(data, pending.documentUri, decryptedPassword)
                 password = null
@@ -395,10 +394,8 @@ fun LoginView(
                         val result = runCatching {
                             withContext(Dispatchers.IO) {
                                 val selectedUri = fileUri ?: error("Select a vault file")
-                                val data = selectedUri.let {
-                                    context.contentResolver.openInputStream(it) }?.use { input ->
-                                        FileEncoder().load(passwordChars, input)
-                                } ?: error("Unable to open the selected file")
+                                val store = (context.applicationContext as OnePassApplication).vaultStore
+                                val data = FileEncoder().load(passwordChars, store.read(selectedUri.toString()).inputStream())
 
                                 LoginResult(data, selectedUri, passwordChars)
                             }

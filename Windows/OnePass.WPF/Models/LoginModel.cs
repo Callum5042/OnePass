@@ -62,9 +62,9 @@ namespace OnePass.WPF.Models
 
                 return data;
             }
-            catch (InvalidPasswordException)
+            catch (InvalidPasswordException error)
             {
-                Login.PasswordValidation = "Password is incorrect.";
+                Login.PasswordValidation = error.Message;
             }
             catch (FileNotFoundException)
             {

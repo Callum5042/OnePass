@@ -10,7 +10,7 @@ namespace OnePass.Services
     public class InvalidPasswordException : Exception
     {
         public InvalidPasswordException()
-            : base("Password is incorrect.")
+            : base("The password is incorrect, or the vault is damaged or has been modified.")
         {
         }
     }

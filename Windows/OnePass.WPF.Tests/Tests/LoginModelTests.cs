@@ -39,8 +39,10 @@ namespace OnePass.WPF.Tests.Tests
             }
         }
 
-        [Fact]
-        public async Task TryDecryptAsync_IncorrectPassword_SetsPasswordValidation()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task TryDecryptAsync_WrongPasswordOrDamagedTag_ShowsBothCauses(bool damageTag)
         {
             var directory = CreateTempDirectory();
             var filePath = Path.Combine(directory, "selected-vault.bin");
@@ -49,12 +51,18 @@ namespace OnePass.WPF.Tests.Tests
             try
             {
                 await encoder.SaveAsync("ignored", Password, new OnePassData(), filePath);
-                var model = CreateModel(encoder, filePath, "IncorrectPassword123");
+                if (damageTag)
+                {
+                    var bytes = File.ReadAllBytes(filePath);
+                    bytes[^1] ^= 1;
+                    File.WriteAllBytes(filePath, bytes);
+                }
+                var model = CreateModel(encoder, filePath, damageTag ? Password : "IncorrectPassword123");
 
                 var result = await model.TryDecryptAsync();
 
                 Assert.Null(result);
-                Assert.Equal("Password is incorrect.", model.Login.PasswordValidation);
+                Assert.Equal("The password is incorrect, or the vault is damaged or has been modified.", model.Login.PasswordValidation);
                 Assert.Null(model.Login.FilePathValidation);
             }
             finally
@@ -81,6 +89,7 @@ namespace OnePass.WPF.Tests.Tests
                 Assert.NotNull(result);
                 Assert.Single(result.Accounts);
                 Assert.False(encoder.NeedsUpgrade("ignored", filePath));
+                Assert.False(File.Exists(filePath + ".onepass.bak"));
                 var reloaded = await encoder.LoadAsync("ignored", "fixture-password", filePath);
                 Assert.Equal("Ünicode account", Assert.Single(reloaded.Accounts).Name);
             }
@@ -105,7 +114,7 @@ namespace OnePass.WPF.Tests.Tests
                 var result = await model.TryDecryptAsync();
 
                 Assert.Null(result);
-                Assert.Equal("Password is incorrect.", model.Login.PasswordValidation);
+                Assert.Equal("The password is incorrect, or the vault is damaged or has been modified.", model.Login.PasswordValidation);
                 Assert.Equal(original, File.ReadAllBytes(filePath));
             }
             finally
